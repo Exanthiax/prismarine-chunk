@@ -15,6 +15,9 @@ module.exports = (Block, mcData) => {
   const hasFluidCount = mcData.version['>=']('26.1')
   // 26.3+ sends light masks as bytes, not longs
   const lightMasksAreByteArrays = mcData.version['>=']('26.3')
+  const perBlockBiomes = mcData.version['>=']('26.4')
+  const biomeLayout = BiomeSection.layout(perBlockBiomes)
+  const biomePosition = perBlockBiomes ? toSectionPos : toBiomePos
   const ChunkSection = require('../common/PaletteChunkSection')(Block)
   return class ChunkColumn extends CommonChunkColumn {
     static get section () { return ChunkSection }
@@ -30,7 +33,7 @@ module.exports = (Block, mcData) => {
         { length: this.numSections }, _ => new ChunkSection({ noSizePrefix, hasFluidCount, maxBitsPerBlock: this.maxBitsPerBlock })
       )
       this.biomes = options?.biomes ?? Array.from(
-        { length: this.numSections }, _ => new BiomeSection({ noSizePrefix })
+        { length: this.numSections }, _ => new BiomeSection({ noSizePrefix, layout: biomeLayout, maxBitsPerBiome: this.maxBitsPerBiome })
       )
 
       this.skyLightMask = options?.skyLightMask ?? new BitArray({
@@ -86,7 +89,7 @@ module.exports = (Block, mcData) => {
         minY: parsed.minY,
 
         sections: parsed.sections.map(s => ChunkSection.fromJson(s)),
-        biomes: parsed.biomes.map(s => BiomeSection.fromJson(s)),
+        biomes: parsed.biomes.map(s => BiomeSection.fromJson(s, biomeLayout)),
         blockEntities: parsed.blockEntities,
 
         skyLightMask: BitArray.fromLongArray(parsed.skyLightMask, 1),
@@ -170,7 +173,7 @@ module.exports = (Block, mcData) => {
 
     getBiome (pos) {
       const biome = this.biomes[(pos.y - this.minY) >> 4]
-      return biome ? biome.get(toBiomePos(pos, this.minY)) : 0
+      return biome ? biome.get(biomePosition(pos, this.minY)) : 0
     }
 
     setBlockType (pos, id) {
@@ -229,7 +232,7 @@ module.exports = (Block, mcData) => {
 
     setBiome (pos, biomeId) {
       const biome = this.biomes[(pos.y - this.minY) >> 4]
-      if (biome) { biome.set(toBiomePos(pos, this.minY), biomeId) }
+      if (biome) { biome.set(biomePosition(pos, this.minY), biomeId) }
     }
 
     getMask () {
@@ -246,6 +249,8 @@ module.exports = (Block, mcData) => {
     }
 
     loadBiomes (biomes) {
+      const reader = SmartBuffer.fromBuffer(biomes)
+      this.biomes = Array.from({ length: this.numSections }, () => BiomeSection.read(reader, this.maxBitsPerBiome, noSizePrefix, biomeLayout))
     }
 
     dumpBiomes (biomes) {
@@ -256,7 +261,7 @@ module.exports = (Block, mcData) => {
       const reader = SmartBuffer.fromBuffer(data)
       for (let i = 0; i < this.numSections; ++i) {
         this.sections[i] = ChunkSection.read(reader, this.maxBitsPerBlock, noSizePrefix, hasFluidCount)
-        this.biomes[i] = BiomeSection.read(reader, this.maxBitsPerBiome, noSizePrefix)
+        this.biomes[i] = BiomeSection.read(reader, this.maxBitsPerBiome, noSizePrefix, biomeLayout)
       }
     }
 
@@ -328,6 +333,8 @@ module.exports = (Block, mcData) => {
       })
 
       this.biomes[y + minCY] = BiomeSection.fromLocalPalette({
+        layout: biomeLayout,
+        maxBitsPerBiome: this.maxBitsPerBiome,
         noSizePrefix,
         data: BitArray.fromLongArray(biomes.data || {}, biomes.bitsPerBiome),
         palette: biomes.palette

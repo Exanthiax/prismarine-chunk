@@ -1,7 +1,7 @@
 /* eslint-env mocha */
 const assert = require('assert')
 
-for (const [version, mask] of [['26.2', [[0, 0b1000000010]]], ['26.3', [0b10, 0b10]]]) {
+for (const [version, mask] of [['26.2', [[0, 0b1000000010]]], ['26.3', [0b10, 0b10]], ['26.4', [0b10, 0b10]], ['26.4.1', [0b10, 0b10]]]) {
   describe('light masks ' + version, () => {
     const registry = require('prismarine-registry')(version)
     const ChunkColumn = require('prismarine-chunk')(registry)
