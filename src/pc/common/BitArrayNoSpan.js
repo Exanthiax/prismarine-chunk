@@ -62,6 +62,20 @@ class BitArray {
     return array
   }
 
+  // java.util.BitSet.toByteArray(): little-endian, no trailing zero bytes
+  toByteArray () {
+    const bytes = []
+    for (let i = 0; i < this.capacity; i++) {
+      const byteIndex = i >> 3
+      const bitIndex = i & 7
+      if (!bytes[byteIndex]) bytes[byteIndex] = 0
+      if (this.get(i)) bytes[byteIndex] |= (1 << bitIndex)
+    }
+    let end = bytes.length
+    while (end > 0 && !bytes[end - 1]) end--
+    return bytes.slice(0, end)
+  }
+
   static fromLongArray (array, bitsPerValue) {
     const bitArray = new BitArray({
       capacity: Math.floor(64 / bitsPerValue) * array.length,
@@ -71,6 +85,23 @@ class BitArray {
       const j = i * 2
       bitArray.data[j + 1] = array[i][0]
       bitArray.data[j] = array[i][1]
+    }
+    return bitArray
+  }
+
+  // java.util.BitSet.valueOf(byte[])
+  static fromByteArray (bytes, bitsPerValue) {
+    const bitArray = new BitArray({
+      capacity: Math.floor(8 / bitsPerValue) * bytes.length,
+      bitsPerValue
+    })
+    for (let i = 0; i < bytes.length; i++) {
+      const byte = bytes[i]
+      for (let b = 0; b < 8; b++) {
+        if ((byte >> b) & 1) {
+          bitArray.set(i * 8 + b, 1)
+        }
+      }
     }
     return bitArray
   }
